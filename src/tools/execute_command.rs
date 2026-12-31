@@ -243,7 +243,8 @@ fn exit_code_of(status: std::process::ExitStatus) -> i32 {
 
 fn spawn_child(command: &str, cwd: &str, shell: ShellKind, debug: bool) -> Result<ChildProcess> {
     match shell {
-        ShellKind::Posix => spawn_posix_child(command, cwd, debug),
+        // Keep Fish sessions on sh for the POSIX command safety parser.
+        ShellKind::Posix | ShellKind::Fish => spawn_posix_child(command, cwd, debug),
         ShellKind::CmdExe => spawn_cmd_child(command, cwd),
         ShellKind::PowerShell => spawn_powershell_child(command, cwd),
     }

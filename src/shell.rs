@@ -1,8 +1,13 @@
+#[cfg(unix)]
+use std::{ffi::OsStr, path::Path};
+
 /// Shell flavors that qq/qa can target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShellKind {
     /// POSIX `sh -lc`, default on Unix.
     Posix,
+    /// Fish shell on Unix.
+    Fish,
     /// `cmd.exe /C`, default on Windows when unspecified.
     CmdExe,
     /// Windows PowerShell (`powershell.exe`/`pwsh`).
@@ -13,6 +18,7 @@ impl ShellKind {
     pub fn display_name(self) -> &'static str {
         match self {
             ShellKind::Posix => "POSIX sh",
+            ShellKind::Fish => "Fish shell",
             ShellKind::CmdExe => "Windows cmd.exe",
             ShellKind::PowerShell => "Windows PowerShell",
         }
@@ -21,9 +27,16 @@ impl ShellKind {
 
 /// Infer the shell flavor based on the current OS and environment.
 pub fn detect_shell() -> ShellKind {
-    if cfg!(windows) {
+    #[cfg(windows)]
+    {
         detect_windows_shell()
-    } else {
+    }
+    #[cfg(unix)]
+    {
+        detect_unix_shell(std::env::var_os("SHELL").as_deref())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
         ShellKind::Posix
     }
 }
@@ -51,6 +64,7 @@ fn os_release_name(text: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+#[cfg(windows)]
 fn detect_windows_shell() -> ShellKind {
     let shell_env = std::env::var_os("SHELL").map(|val| val.to_string_lossy().to_ascii_lowercase());
     let has_prompt = std::env::var_os("PROMPT").is_some();
@@ -60,6 +74,15 @@ fn detect_windows_shell() -> ShellKind {
     classify_windows_shell(shell_env, has_prompt, has_pwsh_markers)
 }
 
+#[cfg(unix)]
+fn detect_unix_shell(shell: Option<&OsStr>) -> ShellKind {
+    match shell.and_then(|shell| Path::new(shell).file_name()) {
+        Some(name) if name == "fish" => ShellKind::Fish,
+        _ => ShellKind::Posix,
+    }
+}
+
+#[cfg(any(windows, test))]
 fn classify_windows_shell(
     shell_env_lower: Option<String>,
     has_prompt: bool,
@@ -81,6 +104,7 @@ fn classify_windows_shell(
 pub fn shell_hint_for_prompt(kind: ShellKind) -> &'static str {
     match kind {
         ShellKind::Posix => "POSIX-compatible sh",
+        ShellKind::Fish => "fish shell",
         ShellKind::CmdExe => "Windows cmd.exe",
         ShellKind::PowerShell => "Windows PowerShell",
     }
@@ -90,10 +114,19 @@ pub fn shell_hint_for_prompt(kind: ShellKind) -> &'static str {
 mod tests {
     use super::*;
 
-    #[cfg(not(windows))]
+    #[cfg(unix)]
     #[test]
-    fn non_windows_defaults_to_posix() {
-        assert_eq!(detect_shell(), ShellKind::Posix);
+    fn test_unix_shell_detection() {
+        for (shell, expected) in [
+            (Some("/opt/homebrew/bin/fish"), ShellKind::Fish),
+            (Some("fish"), ShellKind::Fish),
+            (Some("/usr/bin/fish-wrapper"), ShellKind::Posix),
+            (Some("/bin/zsh"), ShellKind::Posix),
+            (Some(""), ShellKind::Posix),
+            (None, ShellKind::Posix),
+        ] {
+            assert_eq!(detect_unix_shell(shell.map(OsStr::new)), expected);
+        }
     }
 
     #[test]
