@@ -181,6 +181,9 @@ async fn main() -> Result<()> {
     }
 
     let mut system_prompt = build_qa_system_prompt();
+    if shell_kind == ShellKind::Fish {
+        system_prompt.push_str("\nUse POSIX sh syntax in execute_command calls.\n");
+    }
     if cfg.no_emoji_enabled() {
         system_prompt.push_str("\nHard rule: You MUST NOT use emojis anywhere in the response.\n");
     }

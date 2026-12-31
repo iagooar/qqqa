@@ -4,6 +4,8 @@ All notable changes to qqqa. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+- `qq` and `qa` recognize Fish from `$SHELL` on macOS and other Unix systems and include Fish syntax guidance in their prompts.
+
 ## [1.1.0] - 2026-10-25
 
 A correctness release: qq and qa now show exactly what the model wrote, report every failure with a non-zero exit code, and behave in pipes and scripts. The config file holds only your own changes, and the default models are newer and faster.
